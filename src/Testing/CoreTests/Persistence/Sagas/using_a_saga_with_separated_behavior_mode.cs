@@ -3,6 +3,7 @@ using JasperFx.Core;
 using Microsoft.Extensions.Hosting;
 using Wolverine.Attributes;
 using Wolverine.Tracking;
+using JasperFx.CodeGeneration;
 using Xunit;
 
 namespace CoreTests.Persistence.Sagas;
@@ -18,7 +19,8 @@ public class using_a_saga_with_separated_behavior_mode
                 opts.Discovery.DisableConventionalDiscovery()
                     .IncludeType(typeof(TrackedThing))
                     .IncludeType(typeof(OtherThingUpdatedHandler));
-                
+
+                // opts.CodeGeneration.TypeLoadMode = TypeLoadMode.Auto;
                 opts.MultipleHandlerBehavior = MultipleHandlerBehavior.Separated;
             }).StartAsync();
 
@@ -39,17 +41,36 @@ public record StartTracking(Guid Id);
 
 public record ThingUpdated(Guid Id);
 
+public record AnotherThingHappened;
+
+
 public class TrackedThing : Saga
 {
     public Guid Id { get; set; }
-    
     public int Updates { get; set; }
 
     public static TrackedThing Start(StartTracking cmd) => new TrackedThing { Id = cmd.Id };
 
-    public void Handle(ThingUpdated updated, Envelope envelope)
+    public AnotherThingHappened Handle(ThingUpdated updated, Envelope envelope)
     {
         Updates++;
+        Debug.WriteLine(envelope.Destination);
+        return new AnotherThingHappened();
+    }
+
+    // WORKAROUND
+    // public async Task Handle(ThingUpdated updated, IMessageContext context)
+    // {
+    //     Updates++;
+    //     Debug.WriteLine(context.Envelope.Destination);
+    //     await context.PublishAsync(new AnotherThingHappened(), new()
+    //     {
+    //         SagaId = Id.ToString()
+    //     });
+    // }
+
+    public void Handle(AnotherThingHappened message, Envelope envelope)
+    {
         Debug.WriteLine(envelope.Destination);
     }
 }
